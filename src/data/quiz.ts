@@ -1,3 +1,5 @@
+import { typescriptSections } from "./typescript-quiz";
+
 export type QuizQuestion = {
   id: string;
   prompt: string;
@@ -1928,6 +1930,7 @@ export const quizSections: QuizSection[] = [
     accent: "bg-violet-500",
     questions: createQuestions("advanced", advancedQuestionSeeds),
   },
+  ...typescriptSections,
 ];
 
 export const totalQuestionCount = quizSections.reduce(
