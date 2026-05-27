@@ -12,7 +12,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { useState } from "react";
-import { quizSections } from "@/data/quiz";
+import { quizSections, type QuizQuestion } from "@/data/quiz";
 
 type SubmittedAnswer = {
   selectedIndices: number[];
@@ -331,10 +331,152 @@ export function QuizApp() {
                 <ArrowRight size={17} aria-hidden="true" />
               </button>
             </div>
+
+            {complete ? (
+              <PracticeSummary
+                answers={answers}
+                questions={activeQuestions}
+                score={score}
+                title={section.title}
+              />
+            ) : null}
           </div>
         </section>
       </div>
     </main>
+  );
+}
+
+function PracticeSummary({
+  answers,
+  questions,
+  score,
+  title,
+}: {
+  answers: AnswerMap;
+  questions: QuizQuestion[];
+  score: number;
+  title: string;
+}) {
+  const missedQuestions = questions.filter(
+    (question) => !isAnswerCorrect(question.answerIndices, answers[question.id]),
+  );
+  const percentage = Math.round((score / questions.length) * 100);
+
+  return (
+    <section className="mt-8 border-t border-[#e4dece] pt-6">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <p className="text-sm font-semibold uppercase tracking-[0.18em] text-[#777d70]">
+            Practice summary
+          </p>
+          <h3 className="mt-2 text-2xl font-semibold text-[#202721]">
+            {title} results
+          </h3>
+        </div>
+        <div className="grid grid-cols-3 overflow-hidden rounded-md border border-[#e4dece] bg-[#fffdf9]">
+          <Metric label="Score" value={`${score}/${questions.length}`} />
+          <Metric label="Missed" value={`${missedQuestions.length}`} />
+          <Metric label="Result" value={`${percentage}%`} />
+        </div>
+      </div>
+
+      <div className="mt-5 rounded-md border border-[#ded7c8] bg-[#fbfaf6] p-4">
+        <p className="text-base font-semibold text-[#202721]">
+          {missedQuestions.length === 0
+            ? "Clean run. Every answer was correct."
+            : `Review ${missedQuestions.length} missed question${
+                missedQuestions.length === 1 ? "" : "s"
+              } before starting a new set.`}
+        </p>
+      </div>
+
+      <div className="mt-5 space-y-3">
+        {questions.map((summaryQuestion, index) => {
+          const submittedAnswer = answers[summaryQuestion.id];
+          const correct = isAnswerCorrect(
+            summaryQuestion.answerIndices,
+            submittedAnswer,
+          );
+
+          return (
+            <details
+              className="rounded-md border border-[#ded7c8] bg-[#fffdf9] p-4"
+              key={summaryQuestion.id}
+              open={!correct}
+            >
+              <summary className="cursor-pointer list-none">
+                <div className="flex items-start gap-3">
+                  {correct ? (
+                    <CheckCircle2
+                      className="mt-1 shrink-0 text-emerald-700"
+                      size={20}
+                      aria-hidden="true"
+                    />
+                  ) : (
+                    <XCircle
+                      className="mt-1 shrink-0 text-rose-700"
+                      size={20}
+                      aria-hidden="true"
+                    />
+                  )}
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold uppercase tracking-[0.14em] text-[#777d70]">
+                      Question {index + 1}
+                    </p>
+                    <p className="mt-1 text-base font-semibold leading-6 text-[#202721]">
+                      {summaryQuestion.prompt}
+                    </p>
+                  </div>
+                </div>
+              </summary>
+
+              <div className="mt-4 space-y-3 border-t border-[#e4dece] pt-4">
+                <AnswerLine
+                  label="Your answer"
+                  value={formatAnswer(summaryQuestion, submittedAnswer)}
+                />
+                <AnswerLine
+                  label="Correct answer"
+                  value={formatCorrectAnswer(summaryQuestion)}
+                />
+                <div>
+                  <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#777d70]">
+                    Explanation
+                  </p>
+                  <p className="mt-1 leading-7 text-[#42483f]">
+                    {summaryQuestion.explanation}
+                  </p>
+                </div>
+                {summaryQuestion.codeExample ? (
+                  <div className="overflow-hidden rounded-md border border-[#d9d1bf] bg-[#1f2428]">
+                    <div className="border-b border-white/10 px-4 py-2 text-xs font-semibold uppercase tracking-[0.14em] text-[#d8dece]">
+                      Code example: {summaryQuestion.codeExample.title}
+                    </div>
+                    <pre className="overflow-x-auto p-4 text-sm leading-6 text-[#f8f4ea]">
+                      <code>{summaryQuestion.codeExample.code}</code>
+                    </pre>
+                  </div>
+                ) : null}
+              </div>
+            </details>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
+function AnswerLine({ label, value }: { label: string; value: string }) {
+  return (
+    <div>
+      <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#777d70]">
+        {label}
+      </p>
+      <p className="mt-1 rounded-md bg-[#f2ecdf] px-3 py-2 text-sm font-medium leading-6 text-[#202721]">
+        {value}
+      </p>
+    </div>
   );
 }
 
@@ -525,4 +667,25 @@ function isAnswerCorrect(
     selected.length === correct.length &&
     selected.every((choiceIndex, index) => choiceIndex === correct[index])
   );
+}
+
+function formatAnswer(
+  question: QuizQuestion,
+  submittedAnswer: SubmittedAnswer | undefined,
+) {
+  if (!submittedAnswer?.submitted || submittedAnswer.selectedIndices.length === 0) {
+    return "No answer submitted";
+  }
+
+  return submittedAnswer.selectedIndices
+    .map((choiceIndex) => question.choices[choiceIndex])
+    .filter((choice) => choice !== undefined)
+    .join(", ");
+}
+
+function formatCorrectAnswer(question: QuizQuestion) {
+  return question.answerIndices
+    .map((choiceIndex) => question.choices[choiceIndex])
+    .filter((choice) => choice !== undefined)
+    .join(", ");
 }
