@@ -3,11 +3,13 @@
 import {
   ArrowRight,
   CheckCircle2,
+  CheckSquare2,
   Circle,
   Download,
   Menu,
   RotateCcw,
   Sparkles,
+  Square,
   Trophy,
   X,
   XCircle,
@@ -255,6 +257,18 @@ export function QuizApp() {
                   ) : showWrong ? (
                     <XCircle
                       className="shrink-0 text-rose-700"
+                      size={22}
+                      aria-hidden="true"
+                    />
+                  ) : isMultiAnswer && selected ? (
+                    <CheckSquare2
+                      className="shrink-0 text-[#25312b]"
+                      size={22}
+                      aria-hidden="true"
+                    />
+                  ) : isMultiAnswer ? (
+                    <Square
+                      className="shrink-0 text-[#8a8f82]"
                       size={22}
                       aria-hidden="true"
                     />
