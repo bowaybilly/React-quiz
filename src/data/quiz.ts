@@ -3,6 +3,7 @@ export type QuizQuestion = {
   prompt: string;
   choices: string[];
   answerIndex: number;
+  answerIndices: number[];
   explanation: string;
   codeExample?: {
     title: string;
@@ -20,8 +21,9 @@ export type QuizSection = {
 
 type QuestionSeed = {
   prompt: string;
-  correct: string;
-  distractors: [string, string, string];
+  correct?: string;
+  corrects?: string[];
+  distractors: string[];
   explanation: string;
   codeExample?: {
     title: string;
@@ -31,18 +33,29 @@ type QuestionSeed = {
 
 function createQuestions(level: string, seeds: QuestionSeed[]): QuizQuestion[] {
   return seeds.map((seed, index) => {
-    const answerIndex = index % 4;
-    const choices = [...seed.distractors];
+    const correctChoices = seed.corrects ?? [seed.correct ?? ""];
+    const choices = [...correctChoices, ...seed.distractors];
+    const rotateBy = index % choices.length;
+    const rotatedChoices = [
+      ...choices.slice(rotateBy),
+      ...choices.slice(0, rotateBy),
+    ];
+    const answerIndices = rotatedChoices
+      .map((choice, choiceIndex) =>
+        correctChoices.includes(choice) ? choiceIndex : -1,
+      )
+      .filter((choiceIndex) => choiceIndex >= 0);
 
-    choices.splice(answerIndex, 0, seed.correct);
+    const answerIndex = answerIndices[0] ?? 0;
 
     return {
       id: `${level}-${index + 1}`,
       prompt: seed.prompt,
-      choices,
+      choices: rotatedChoices,
       answerIndex,
+      answerIndices,
       explanation: seed.explanation,
-      codeExample: seed.codeExample ?? getCodeExample(seed.correct),
+      codeExample: seed.codeExample ?? getCodeExample(correctChoices[0]),
     };
   });
 }
@@ -1644,12 +1657,240 @@ const advancedExtraSeeds: QuestionSeed[] = [
   },
 ];
 
-const beginnerQuestionSeeds = [...beginnerSeeds, ...beginnerExtraSeeds];
+const beginnerInterviewSeeds: QuestionSeed[] = [
+  {
+    prompt: "An interviewer asks what belongs in a Client Component. Which answers are correct?",
+    corrects: ["Stateful UI with event handlers", "Code that reads browser-only APIs"],
+    distractors: ["Static metadata exports", "Server-only database queries"],
+    explanation:
+      "Client Components are for browser interactivity, state, effects, and browser APIs. Metadata and database work usually belong on the server.",
+  },
+  {
+    prompt: "A page has a product slug in the URL. Which pieces are commonly involved?",
+    corrects: ["A [slug] folder", "Reading params in the page"],
+    distractors: ["A public folder asset", "The next telemetry command"],
+    explanation:
+      "Dynamic routes use bracketed folders and read params to know which item the route represents.",
+  },
+  {
+    prompt: "Which choices are good first checks when a Next.js route renders the wrong UI?",
+    corrects: ["Confirm the app folder path", "Check page.tsx and layout.tsx placement"],
+    distractors: ["Delete package-lock.json first", "Disable TypeScript permanently"],
+    explanation:
+      "Modern routing bugs are often file-system placement issues. Start with route folders and special files.",
+  },
+  {
+    prompt: "Which features are useful for a mobile installable quiz app?",
+    corrects: ["A web app manifest", "App icons referenced by the manifest"],
+    distractors: ["A database migration", "A custom webpack plugin in every app"],
+    explanation:
+      "Installable PWAs need manifest metadata and icons. Offline behavior can be added with a service worker.",
+  },
+  {
+    prompt: "Which practices make quiz answer buttons more accessible?",
+    corrects: ["Use real button elements", "Provide clear selected and submitted states"],
+    distractors: ["Use only div elements", "Rely only on color with no text or icon change"],
+    explanation:
+      "Native controls and visible states help keyboard, screen reader, and low-vision users.",
+  },
+  {
+    prompt: "A candidate says props are best for which scenarios?",
+    corrects: ["Passing data from parent to child", "Configuring reusable components"],
+    distractors: ["Storing mutable UI state globally", "Running code after render"],
+    explanation:
+      "Props are read-only inputs used to configure components and pass data down the tree.",
+  },
+  {
+    prompt: "Which files are common in a polished App Router route segment?",
+    corrects: ["page.tsx", "loading.tsx", "error.tsx"],
+    distractors: ["package-lock.tsx"],
+    explanation:
+      "A route segment can define its main UI, loading UI, and error boundary with special files.",
+  },
+  {
+    prompt: "Which answers describe good list rendering in React?",
+    corrects: ["Use stable keys", "Avoid array indexes when items can reorder"],
+    distractors: ["Generate a random key on every render", "Omit keys for dynamic lists"],
+    explanation:
+      "Stable keys preserve identity across inserts, deletes, and reorders.",
+  },
+  {
+    prompt: "Which choices are reasonable for local development workflow?",
+    corrects: ["Run next dev", "Use lint and build before committing"],
+    distractors: ["Only test in production", "Ignore TypeScript errors"],
+    explanation:
+      "A modern workflow uses fast local feedback plus lint/build verification before sharing changes.",
+  },
+  {
+    prompt: "Which topics are worth recognizing in modern Next.js interviews?",
+    corrects: ["Server Components", "Caching and revalidation", "Route handlers"],
+    distractors: ["Class components as the default routing model"],
+    explanation:
+      "Current Next.js interviews often probe App Router, server/client boundaries, caching, and API routes.",
+  },
+];
+
+const intermediateInterviewSeeds: QuestionSeed[] = [
+  {
+    prompt: "A Server Action updates a post, but the page still shows old data. Which fixes may apply?",
+    corrects: ["revalidatePath for the affected route", "revalidateTag for tagged cached data"],
+    distractors: ["usePathname inside the Server Action", "Changing the favicon"],
+    explanation:
+      "Mutations often need path or tag revalidation so cached UI and data refresh after the write.",
+  },
+  {
+    prompt: "A component uses window and crashes during render. Which are valid fixes?",
+    corrects: ["Move it into a Client Component", "Read window inside an effect after mount"],
+    distractors: ["Export metadata from the same Client Component", "Call cookies from the browser"],
+    explanation:
+      "Browser globals are only available in the browser, so they belong in Client Components and often effects.",
+  },
+  {
+    prompt: "Which choices help reduce unnecessary client JavaScript?",
+    corrects: ["Keep static UI as Server Components", "Move only interactive widgets behind 'use client'"],
+    distractors: ["Put 'use client' in the root layout by default", "Import database clients into Client Components"],
+    explanation:
+      "Small client boundaries keep most UI server-rendered and reduce browser bundle size.",
+  },
+  {
+    prompt: "A login page should redirect signed-in users. Which tools might be involved?",
+    corrects: ["cookies or headers to inspect request context", "redirect to move the user"],
+    distractors: ["useReportWebVitals", "next/image remotePatterns"],
+    explanation:
+      "Server request helpers can inspect auth context, and redirect can send users to the right route.",
+  },
+  {
+    prompt: "Which choices are good config interview topics?",
+    corrects: ["images remotePatterns", "redirects and rewrites", "typedRoutes"],
+    distractors: ["Renaming React to Next in package.json"],
+    explanation:
+      "Modern projects often configure images, routing behavior, and type-safe navigation.",
+  },
+  {
+    prompt: "A team wants better perceived navigation speed. Which topics are relevant?",
+    corrects: ["Prefetching", "Instant navigation", "Preserving UI state"],
+    distractors: ["Removing all layouts"],
+    explanation:
+      "Next.js navigation performance is affected by prefetch behavior, cache usage, and state preservation.",
+  },
+  {
+    prompt: "Which options are valid reasons to use a route handler?",
+    corrects: ["Creating an HTTP endpoint", "Handling webhooks or form-adjacent server work"],
+    distractors: ["Rendering every page component", "Defining CSS variables"],
+    explanation:
+      "Route handlers implement HTTP methods for API-like behavior in the App Router.",
+  },
+  {
+    prompt: "Which issues are commonly caused by hydration mismatch?",
+    corrects: ["Different server and client initial output", "Rendering time-dependent values during initial render"],
+    distractors: ["Using stable keys", "Exporting a manifest"],
+    explanation:
+      "Hydration expects server HTML and initial client output to match. Non-deterministic render output can break that.",
+  },
+  {
+    prompt: "Which answers are strong testing coverage for a quiz app?",
+    corrects: ["Answer selection behavior", "Score and progress calculations", "Mobile side menu behavior"],
+    distractors: ["Only checking that package.json exists"],
+    explanation:
+      "Tests should cover user-facing behavior and calculations that can regress.",
+  },
+  {
+    prompt: "Which security topics are modern Next.js interview signals?",
+    corrects: ["Avoid leaking secrets to Client Components", "Validate server-side mutations", "Use CSP where appropriate"],
+    distractors: ["Store API keys in public JavaScript"],
+    explanation:
+      "Security questions often focus on boundaries, validation, secrets, and browser policy hardening.",
+  },
+];
+
+const advancedInterviewSeeds: QuestionSeed[] = [
+  {
+    prompt: "A team asks when Edge Runtime is a good fit. Which answers are reasonable?",
+    corrects: ["Low-latency request work near users", "Middleware-like logic using Web APIs"],
+    distractors: ["Heavy Node.js filesystem processing", "Running every native Node package"],
+    explanation:
+      "The Edge Runtime is optimized for lightweight web-standard request work, not arbitrary Node.js workloads.",
+  },
+  {
+    prompt: "Which Turbopack topics are useful in interviews?",
+    corrects: ["It is a bundler integrated with Next.js", "It focuses on fast development and rebuilds"],
+    distractors: ["It replaces React state management", "It is a database cache"],
+    explanation:
+      "Turbopack is infrastructure for bundling and fast iteration, not an application state tool.",
+  },
+  {
+    prompt: "A package behaves differently under Turbopack. What should you inspect?",
+    corrects: ["Import patterns and aliases", "Turbopack-related config", "Package compatibility notes"],
+    distractors: ["The sitemap URL first"],
+    explanation:
+      "Bundler issues often involve module resolution, package assumptions, or configuration compatibility.",
+  },
+  {
+    prompt: "Which adapter topics matter for platform engineering interviews?",
+    corrects: ["Routing information", "Invoking entrypoints", "Runtime integration"],
+    distractors: ["Button hover colors only"],
+    explanation:
+      "Adapters connect Next.js build outputs and routing semantics to custom hosting platforms.",
+  },
+  {
+    prompt: "A large app has stale personalized data. Which choices should you reason about?",
+    corrects: ["Private cache scope", "Request-specific data boundaries", "Avoiding shared cache leaks"],
+    distractors: ["Making all data public static"],
+    explanation:
+      "Personalized data needs careful cache scoping so one user's result is not served to another.",
+  },
+  {
+    prompt: "Which answers describe Partial Prerendering concerns?",
+    corrects: ["Static shell with dynamic holes", "Platform support for streaming and dynamic parts"],
+    distractors: ["Only client-side rendering forever", "Deleting loading states"],
+    explanation:
+      "PPR combines static and dynamic rendering, and platforms must support its runtime model.",
+  },
+  {
+    prompt: "Which observability choices help diagnose production Next.js issues?",
+    corrects: ["OpenTelemetry instrumentation", "Web vitals reporting", "Structured server logs"],
+    distractors: ["Turning off all errors"],
+    explanation:
+      "Modern production apps need traces, metrics, and logs to understand real behavior.",
+  },
+  {
+    prompt: "Which deployment questions are advanced but practical?",
+    corrects: ["Standalone output", "Static export limitations", "Self-hosting cache behavior"],
+    distractors: ["Whether JSX requires semicolons"],
+    explanation:
+      "Deployment interviews often examine output modes, hosting constraints, and cache/runtime behavior.",
+  },
+  {
+    prompt: "Which choices reduce risk in Server Actions?",
+    corrects: ["Validate inputs on the server", "Authorize the user before mutation", "Revalidate affected data after mutation"],
+    distractors: ["Trust hidden form fields completely"],
+    explanation:
+      "Server Actions are still server endpoints in practice: validate, authorize, mutate, and refresh affected data.",
+  },
+  {
+    prompt: "Which answers are strong architecture tradeoff signals?",
+    corrects: ["Choosing Server Components for non-interactive data UI", "Using Client Components for local interaction", "Selecting cache strategy by freshness requirements"],
+    distractors: ["Putting every component in one file"],
+    explanation:
+      "Advanced Next.js work is about choosing the right rendering and caching boundary for each use case.",
+  },
+];
+
+const beginnerQuestionSeeds = [
+  ...beginnerSeeds,
+  ...beginnerExtraSeeds,
+  ...beginnerInterviewSeeds,
+];
 const intermediateQuestionSeeds = [
   ...intermediateSeeds,
   ...intermediateExtraSeeds,
+  ...intermediateInterviewSeeds,
 ];
-const advancedQuestionSeeds = [...advancedSeeds, ...advancedExtraSeeds];
+const advancedQuestionSeeds = [
+  ...advancedSeeds,
+  ...advancedExtraSeeds,
+  ...advancedInterviewSeeds,
+];
 
 export const quizSections: QuizSection[] = [
   {
@@ -1658,9 +1899,12 @@ export const quizSections: QuizSection[] = [
     focus: "Mixed review across Guides, API Reference, runtime, config, and platform topics",
     accent: "bg-rose-500",
     questions: createQuestions("all-categories-practice", [
-      ...beginnerSeeds.slice(0, 10),
-      ...intermediateSeeds.slice(10, 20),
-      ...advancedSeeds.slice(20, 30),
+      ...beginnerSeeds.slice(0, 5),
+      ...beginnerInterviewSeeds.slice(0, 5),
+      ...intermediateSeeds.slice(10, 15),
+      ...intermediateInterviewSeeds.slice(0, 5),
+      ...advancedSeeds.slice(20, 25),
+      ...advancedInterviewSeeds.slice(0, 5),
     ]),
   },
   {

@@ -14,7 +14,11 @@ import {
 import { useState } from "react";
 import { quizSections } from "@/data/quiz";
 
-type AnswerMap = Record<string, number>;
+type SubmittedAnswer = {
+  selectedIndices: number[];
+  submitted: boolean;
+};
+type AnswerMap = Record<string, SubmittedAnswer>;
 type PracticeSets = Record<string, string[]>;
 
 const practiceQuestionCount = 30;
@@ -36,15 +40,17 @@ export function QuizApp() {
     .map((id) => section.questions.find((item) => item.id === id))
     .filter((item) => item !== undefined);
   const question = activeQuestions[questionIndex] ?? activeQuestions[0];
-  const selectedAnswer = answers[question.id];
-  const answered = selectedAnswer !== undefined;
-  const isCorrect = selectedAnswer === question.answerIndex;
+  const currentAnswer = answers[question.id];
+  const selectedAnswers = currentAnswer?.selectedIndices ?? [];
+  const answered = currentAnswer?.submitted ?? false;
+  const isMultiAnswer = question.answerIndices.length > 1;
+  const isCorrect = isAnswerCorrect(question.answerIndices, currentAnswer);
 
   const score = activeQuestions.filter(
-    (item) => answers[item.id] === item.answerIndex,
+    (item) => isAnswerCorrect(item.answerIndices, answers[item.id]),
   ).length;
   const answeredCount = activeQuestions.filter(
-    (item) => answers[item.id] !== undefined,
+    (item) => answers[item.id]?.submitted,
   ).length;
   const progress = Math.round((answeredCount / activeQuestions.length) * 100);
 
@@ -53,9 +59,37 @@ export function QuizApp() {
       return;
     }
 
+    if (!isMultiAnswer) {
+      setAnswers((current) => ({
+        ...current,
+        [question.id]: {
+          selectedIndices: [choiceIndex],
+          submitted: true,
+        },
+      }));
+      return;
+    }
+
     setAnswers((current) => ({
       ...current,
-      [question.id]: choiceIndex,
+      [question.id]: {
+        selectedIndices: toggleSelectedIndex(selectedAnswers, choiceIndex),
+        submitted: false,
+      },
+    }));
+  }
+
+  function submitAnswer() {
+    if (answered || selectedAnswers.length === 0) {
+      return;
+    }
+
+    setAnswers((current) => ({
+      ...current,
+      [question.id]: {
+        selectedIndices: selectedAnswers,
+        submitted: true,
+      },
     }));
   }
 
@@ -173,6 +207,9 @@ export function QuizApp() {
                 <p className="text-sm font-semibold uppercase tracking-[0.18em] text-[#777d70]">
                   {activeQuestions.length} questions in this practice set
                 </p>
+                <p className="mt-2 text-sm font-semibold text-[#697064]">
+                  {isMultiAnswer ? "Select all that apply" : "Select one answer"}
+                </p>
                 <h2 className="mt-2 text-2xl font-semibold leading-tight text-[#202721] sm:text-3xl">
                   {question.prompt}
                 </h2>
@@ -188,8 +225,8 @@ export function QuizApp() {
 
           <div className="grid gap-3 p-5 sm:p-6">
             {question.choices.map((choice, index) => {
-              const selected = selectedAnswer === index;
-              const correct = question.answerIndex === index;
+              const selected = selectedAnswers.includes(index);
+              const correct = question.answerIndices.includes(index);
               const showCorrect = answered && correct;
               const showWrong = answered && selected && !correct;
 
@@ -236,6 +273,18 @@ export function QuizApp() {
           </div>
 
           <div className="border-t border-[#e4dece] p-5 sm:p-6">
+            {isMultiAnswer && !answered ? (
+              <div className="mb-5 flex justify-end">
+                <button
+                  className="inline-flex h-11 items-center justify-center rounded-md bg-[#25312b] px-4 text-sm font-semibold text-white transition hover:bg-[#38453e] disabled:cursor-not-allowed disabled:bg-[#a8aa9f]"
+                  type="button"
+                  onClick={submitAnswer}
+                  disabled={selectedAnswers.length === 0}
+                >
+                  Submit answers
+                </button>
+              </div>
+            ) : null}
             {answered ? (
               <div
                 className={`rounded-md border p-4 ${
@@ -449,4 +498,31 @@ function hashString(value: string) {
   }
 
   return hash;
+}
+
+function toggleSelectedIndex(selectedIndices: number[], choiceIndex: number) {
+  if (selectedIndices.includes(choiceIndex)) {
+    return selectedIndices.filter((index) => index !== choiceIndex);
+  }
+
+  return [...selectedIndices, choiceIndex].sort((left, right) => left - right);
+}
+
+function isAnswerCorrect(
+  answerIndices: number[],
+  submittedAnswer: SubmittedAnswer | undefined,
+) {
+  if (!submittedAnswer?.submitted) {
+    return false;
+  }
+
+  const selected = [...submittedAnswer.selectedIndices].sort(
+    (left, right) => left - right,
+  );
+  const correct = [...answerIndices].sort((left, right) => left - right);
+
+  return (
+    selected.length === correct.length &&
+    selected.every((choiceIndex, index) => choiceIndex === correct[index])
+  );
 }
