@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="React and Next.js Learning Quiz">
+  <rect width="512" height="512" rx="96" fill="#25312b"/>
+  <rect x="92" y="96" width="328" height="320" rx="28" fill="#fbfaf6"/>
+  <path d="M144 172h224M144 232h224M144 292h132" stroke="#25312b" stroke-width="28" stroke-linecap="round"/>
+  <circle cx="340" cy="314" r="48" fill="#22c55e"/>
+  <path d="m318 314 16 16 30-36" fill="none" stroke="#fbfaf6" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
