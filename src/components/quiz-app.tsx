@@ -4,6 +4,7 @@ import {
   ArrowRight,
   CheckCircle2,
   Circle,
+  Download,
   Menu,
   RotateCcw,
   Sparkles,
@@ -374,6 +375,21 @@ function PracticeSummary({
             {title} results
           </h3>
         </div>
+        <button
+          className="inline-flex h-11 items-center justify-center gap-2 rounded-md bg-[#25312b] px-4 text-sm font-semibold text-white transition hover:bg-[#38453e]"
+          type="button"
+          onClick={() =>
+            downloadPracticeReport({
+              answers,
+              questions,
+              score,
+              title,
+            })
+          }
+        >
+          <Download size={17} aria-hidden="true" />
+          Export report
+        </button>
         <div className="grid grid-cols-3 overflow-hidden rounded-md border border-[#e4dece] bg-[#fffdf9]">
           <Metric label="Score" value={`${score}/${questions.length}`} />
           <Metric label="Missed" value={`${missedQuestions.length}`} />
@@ -688,4 +704,76 @@ function formatCorrectAnswer(question: QuizQuestion) {
     .map((choiceIndex) => question.choices[choiceIndex])
     .filter((choice) => choice !== undefined)
     .join(", ");
+}
+
+function downloadPracticeReport({
+  answers,
+  questions,
+  score,
+  title,
+}: {
+  answers: AnswerMap;
+  questions: QuizQuestion[];
+  score: number;
+  title: string;
+}) {
+  const report = {
+    title,
+    completedAt: new Date().toISOString(),
+    score,
+    totalQuestions: questions.length,
+    percentage: Math.round((score / questions.length) * 100),
+    questions: questions.map((question, index) => {
+      const submittedAnswer = answers[question.id];
+
+      return {
+        number: index + 1,
+        id: question.id,
+        prompt: question.prompt,
+        isCorrect: isAnswerCorrect(question.answerIndices, submittedAnswer),
+        selectedAnswers: getSelectedChoices(question, submittedAnswer),
+        correctAnswers: getCorrectChoices(question),
+        explanation: question.explanation,
+        codeExample: question.codeExample ?? null,
+      };
+    }),
+  };
+  const blob = new Blob([JSON.stringify(report, null, 2)], {
+    type: "application/json",
+  });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+
+  link.href = url;
+  link.download = `${slugify(title)}-practice-report.json`;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+}
+
+function getSelectedChoices(
+  question: QuizQuestion,
+  submittedAnswer: SubmittedAnswer | undefined,
+) {
+  if (!submittedAnswer?.submitted) {
+    return [];
+  }
+
+  return submittedAnswer.selectedIndices
+    .map((choiceIndex) => question.choices[choiceIndex])
+    .filter((choice) => choice !== undefined);
+}
+
+function getCorrectChoices(question: QuizQuestion) {
+  return question.answerIndices
+    .map((choiceIndex) => question.choices[choiceIndex])
+    .filter((choice) => choice !== undefined);
+}
+
+function slugify(value: string) {
+  return value
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/(^-|-$)/g, "");
 }
